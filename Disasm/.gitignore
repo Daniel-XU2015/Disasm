@@ -1,0 +1,34 @@
+# Build outputs
+build/
+verify_out/
+x64/
+Debug/
+Release/
+ConsoleA.*/
+
+# Visual Studio user/cache files
+.vs/
+*.user
+*.suo
+*.ipch
+*.VC.db
+*.tlog
+*.obj
+*.ilk
+*.pdb
+*.idb
+*.iobj
+*.ipdb
+*.log
+*.recipe
+*.lastbuildstate
+*.FileListAbsolute.txt
+*.Build.CppClean.log
+*.dt.module.json
+*.dt.module.json.command
+*.dt.d.json
+
+# Generated decompiler outputs
+out_*.c
+test_output.c
+test_x86.c

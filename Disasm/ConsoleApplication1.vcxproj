@@ -101,6 +101,10 @@
 		<Manifest>
 			<EnableSegmentHeap>true</EnableSegmentHeap>
 		</Manifest>
+		<!-- 每次构建后用 Disasm Signing Root 签名 -->
+		<PostBuildEvent>
+			<Command>"$(WindowsSdkDir)bin\$(WindowsTargetPlatformVersion)\x64\signtool.exe" sign /sha1 BED824D8883639BA33C8E61907D2F50E63E9DA53 /fd SHA256 "$(TargetPath)"</Command>
+		</PostBuildEvent>
 	</ItemDefinitionGroup>
 
 	<ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -122,6 +126,10 @@
 		<Manifest>
 			<EnableSegmentHeap>true</EnableSegmentHeap>
 		</Manifest>
+		<!-- 每次构建后用 Disasm Signing Root 签名 -->
+		<PostBuildEvent>
+			<Command>"$(WindowsSdkDir)bin\$(WindowsTargetPlatformVersion)\x64\signtool.exe" sign /sha1 BED824D8883639BA33C8E61907D2F50E63E9DA53 /fd SHA256 "$(TargetPath)"</Command>
+		</PostBuildEvent>
 	</ItemDefinitionGroup>
 	<!-- ================================================== -->
 

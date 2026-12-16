@@ -1,40 +1,82 @@
-![C++](https://img.shields.io/badge/C%2B%2B-00599C?style=for-the-badge&logo=c%2B%2B&logoColor=white)
-![Windows](https://img.shields.io/badge/Windows-0078D6?style=for-the-badge&logo=windows&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
+# Disasm
 
-# Disasm - 纯 C++ 实现的轻量级反编译引擎
+基于 Zydis 4.0 的轻量 PE 反编译器。项目从零实现 PE 解析、函数发现、控制流结构化与伪 C 输出，除仓库内自带的 `Zydis.h` / `Zydis.c` 外没有其他第三方依赖。
 
-**Disasm** 是一个从零开始、纯 C++ 编写的轻量级静态反编译工具。它能够解析 Windows PE 文件，提取代码段，并将底层机器码翻译成可编译的高级 C 语言代码。
+生成的 C 文件默认绑定真实 Win32 API，并由 `main()` 调用原始 PE 入口。
 
-> ⚠️ **声明**：本项目的**反编译引擎核心逻辑（多线程分析、AST合并、深度溯源等）均由作者纯手写完成**。底层的 x86/x64 指令解码部分依赖了优秀的开源库 [Zydis](https://github.com/zyantific/zydis)。
+## 用法
 
-## ✨ 核心特性
+```text
+decompiler.exe -help
+decompiler.exe -f <in> -c <out>
+```
 
-*   **多线程解析 (Multi-threaded)**：自动利用多核 CPU 并行处理不同函数的反编译，速度极快。
-*   **API 签名映射 (API Mapping)**：内置签名数据库，自动将枯燥的 `call [rip+xxx]` 还原为 `MessageBoxA(...)` 等带类型的真实 API 调用。
-*   **深度指针溯源 (Pointer Tracing)**：跨越寄存器和内存的符号执行，精准还原字符串字面量，消灭令人头疼的指针偏移乱码。
-*   **AST 表达式合并 (AST Merging)**：合并冗余的寄存器中间状态，生成极度精简、像人类手写的 C 语言算术表达式。
-*   **零第三方依赖**：除了源码级集成的 Zydis 外，没有任何臃肿的第三方库依赖。
+示例：
 
-## 🛠️ 编译指南
+```bat
+Disasm\build\Release\decompiler.exe -f C:\Windows\System32\ping.exe -c ping.c
+```
 
-本项目使用 Visual Studio 进行编译。
+只支持以上参数；其他参数会被拒绝。
 
-1. **准备环境**：
-   * 安装 [Visual Studio](https://visualstudio.microsoft.com/)（需勾选“使用 C++ 的桌面开发”工作负载）。
-2. **获取 Zydis**：
-   * 下载 [Zydis](https://github.com/zyantific/zydis) 的源码，将 `Zydis.h` 和 `Zydis.c` 复制到本项目目录中。
-3. **配置项目**：
-   * 新建空项目，将 `main.cpp`、`Zydis.c` 和 `Zydis.h` 加入项目中。
-   * 在项目属性 -> C/C++ -> 预处理器中，添加宏定义 `ZYDIS_STATIC_BUILD`。
-4. **编译生成**：
-   * 将配置切换到 **Release** 和 **x64**，点击生成即可。
-5. **加入证书**：
-   * 把Disasm.cer加入Disasm.exe。
+## 编译
 
-## 🚀 使用方法
+使用 Visual Studio 18 自带 CMake：
 
-在命令行中运行生成的 `Disasm.exe`：
+```bat
+cmake -S Disasm -B build -G "Visual Studio 18 2026" -A x64
+cmake --build build --config Release
+```
 
-```bash
-Disasm.exe -f <input_exe> -c <output_c_file>
+生成物：
+
+```text
+Disasm\build\Release\decompiler.exe
+```
+
+也可以直接打开 `Disasm\ConsoleApplication1.slnx` 用 Visual Studio 编译。需要启用“使用 C++ 的桌面开发”工作负载。
+
+## 代码签名
+
+每次构建后都会自动调用 `signtool` 对生成的 EXE 签名，避免未签名 PE 被 CFG / Defender 拦截。
+
+当前证书：
+
+- 名称：`CN=Disasm Signing Root`
+- SHA1：`BED824D8883639BA33C8E61907D2F50E63E9DA53`
+- 公钥证书：`Disasm/DisasmSigningRoot.cer`
+
+签名配置在：
+
+- `Disasm/CMakeLists.txt` 的 `POST_BUILD`
+- `Disasm/ConsoleApplication1.vcxproj` 四个配置的 `PostBuildEvent`
+
+构建机上需要把带私钥的同名证书安装到 `CurrentUser\My`，否则 `signtool` 会找不到证书。
+
+## 输出特点
+
+- 外部 API 保留原始 C 调用形式，例如 `GetAddrInfoW(...)`；通过 `init_apis()` 动态绑定真实函数。
+- 局部变量命名为 `loc_XX`，栈槽为 `stk_XX`，参数为 `argN`。
+- 默认只输出入口可达函数，控制流尽量结构化为 `if/else`、`while`，必要时使用 `goto`。
+- 生成代码可用 MSVC 编译：
+  ```bat
+  cl /TC /Fe:out.exe ping.c
+  ```
+
+## 已知限制
+
+- 内存访问通过内部模拟 `memory[]` 数组完成，不是原始 PE 映像。
+- faithful 模式会真实调用入口；对 notepad 这类 GUI 程序会进入长循环，运行超时是预期行为。
+- 复杂 ABI、浮点、SIMD 反编译仍不保证与原始程序逐位行为一致。
+
+## 目录结构
+
+```text
+Disasm/
+  ConsoleApplication1.cpp   # 反编译器主体
+  CMakeLists.txt           # CMake + 自动签名
+  ConsoleApplication1.slnx # Visual Studio 解决方案
+  ConsoleApplication1.vcxproj*
+  Zydis.c / Zydis.h        # Zydis 4.0 单文件版
+  DisasmSigningRoot.cer    # 代码签名公钥证书
+```
