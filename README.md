@@ -59,12 +59,19 @@ Disasm\build\Release\decompiler.exe
 - `map_original_pe()` 在运行时分配原始 `ImageBase`（冲突时选择备用基址）、复制 PE 头和节区、应用重定位并解析导入表。
 - `RDn(a)` 通过 `pe_ptr()` 按原始 VA 访问映射映像；`LEA` 使用 `PE_ADDR(...)` 取得真实地址。
 - 外部 API 保留原始 C 调用形式，例如 `GetAddrInfoW(...)`；通过 `init_apis()` 动态绑定真实函数。
-- 局部变量命名为 `loc_XX`，栈槽为 `stk_XX`，参数为 `argN`。
-- 默认只输出入口可达函数，控制流尽量结构化为 `if/else`、`while`，必要时使用 `goto`。
+- 函数发现覆盖：PE 入口、直接 `call` 目标，以及 x64 `.pdata` 异常表/运行时函数表；去重后默认输出全部已发现函数，不再只限于入口可达闭包。
+- 可读性：函数使用 IDA 风格 `sub_<VA>` 命名，入口为 `entry_point`；前向声明附带地址和指令数，函数定义前有地址/指令数注释；局部变量命名为 `loc_XX`，栈槽为 `stk_XX`，参数为 `argN`；控制流尽量结构化为 `if/else`、`while`，必要时使用 `goto`，并清理空块与冗余标签。
 - 生成代码可用 MSVC 编译：
   ```bat
   cl /TC /Fe:out.exe ping.c
   ```
+
+覆盖与可读性实测：
+
+- `ping.exe`：42 个函数，约 3120 行，MSVC 编译链接通过。
+- 32 位 `notepad.exe`：352 个函数，约 24654 行，MSVC 编译链接通过。
+
+该输出面向“覆盖大多数函数 + 接近 IDA/Ghidra 的伪 C 阅读体验”，但不是完整 IDA/Ghidra 级语义恢复。
 
 ## 行为一致性边界与验证
 
